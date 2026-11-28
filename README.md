@@ -27,6 +27,7 @@ e.g. `[Engineering: Arcanite Dragonling]`. The bot reads along passively; nobody
 1. **Create the bot** at <https://discord.com/developers/applications> → *New Application* → *Bot*:
    - *Reset Token* and copy it.
    - Turn on **Message Content Intent** under *Privileged Gateway Intents*.
+   - Recommended: make the app private (see [Keep the app private](#keep-the-app-private)).
 2. **Invite the bot**: replace `YOUR_APP_ID` with the *Application ID* (page *General Information*):
    ```
    https://discord.com/oauth2/authorize?client_id=YOUR_APP_ID&scope=bot&permissions=309774593024
@@ -48,6 +49,21 @@ Without Compose:
 docker build -t dc-item-linker .
 docker run -d --name dc-item-linker --restart unless-stopped --env-file .env dc-item-linker
 ```
+
+### Keep the app private
+
+Each instance runs with one fixed configuration (WoW version, language, mode) on your own host. A public bot
+would let any server use your instance and your Wowhead quota with your settings. Others should host their own
+copy instead. Unverified apps are also limited to 100 servers.
+
+Discord requires this order:
+
+1. *Installation* → **Install Link: None** → *Save Changes*. Also turn off **User Install**; only **Guild Install**
+   is needed. Without this step, Discord rejects the next one with "Private applications cannot have a default
+   authorization link".
+2. *Bot* → turn off **Public Bot** → *Save Changes*.
+
+The bot stays on servers it already joined. As the owner, you can still invite it with the link from step 2 above.
 
 ## Configuration
 
