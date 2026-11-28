@@ -1,0 +1,19 @@
+[project]
+name = "dc-item-linker"
+version = "1.0.0"
+description = "Discord bot that turns [Item Name] into Wowhead links"
+requires-python = ">=3.12"
+license = "GPL-3.0-only"
+dependencies = ["discord.py>=2.4,<3"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

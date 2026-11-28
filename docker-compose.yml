@@ -1,0 +1,7 @@
+services:
+  dc-item-linker:
+    build: .
+    image: dc-item-linker:latest
+    container_name: dc-item-linker
+    restart: unless-stopped
+    env_file: .env
