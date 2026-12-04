@@ -8,7 +8,9 @@ import logging
 import aiohttp
 import discord
 
+from .auction import AuctionHouse
 from .config import Config, LinkMode
+from .history import PriceHistory
 from .links import Link, render_inline, render_list, thread_name
 from .parser import extract_item_names
 from .wowhead import Wowhead
@@ -28,19 +30,36 @@ class ItemLinkerBot(discord.Client):
         self._config = config
         self._session: aiohttp.ClientSession | None = None
         self._wowhead: Wowhead | None = None
+        self._auction_house: AuctionHouse | None = None
+        self._history: PriceHistory | None = None
+        self._auction_task: asyncio.Task | None = None
         self._webhooks: dict[int, discord.Webhook] = {}  # text channel id -> our webhook there
 
     async def setup_hook(self) -> None:
         self._session = aiohttp.ClientSession()
         self._wowhead = Wowhead(self._session, self._config.wowhead_branch, self._config.wowhead_locale)
+        if ah := self._config.auction:
+            if ah.history_days:
+                self._history = PriceHistory(ah.db_path, ah.history_days)
+            self._auction_house = AuctionHouse(
+                self._session, ah.client_id, ah.client_secret, ah.region, ah.ruleset, ah.house_id,
+                refresh_seconds=ah.refresh_minutes * 60, history=self._history,
+            )
+            self._auction_task = asyncio.create_task(self._auction_house.run(), name="auction-house")
 
     async def close(self) -> None:
+        if self._auction_task:
+            self._auction_task.cancel()
         if self._session:
             await self._session.close()
+        if self._history:
+            self._history.close()
         await super().close()
 
     async def on_ready(self) -> None:
-        log.info("Logged in as %s, link mode %s", self.user, self._config.link_mode.value)
+        ah = self._config.auction
+        prices = f"AH {ah.region} ruleset {ah.ruleset} house {ah.house_id}" if ah else "no AH prices"
+        log.info("Logged in as %s, link mode %s, %s", self.user, self._config.link_mode.value, prices)
 
     async def on_message(self, message: discord.Message) -> None:
         # Other bots and webhooks are deliberately allowed: guild chat bridges post that way.
@@ -127,7 +146,14 @@ class ItemLinkerBot(discord.Client):
     async def _resolve(self, name: str) -> Link | None:
         assert self._wowhead is not None
         item = await self._wowhead.resolve(name)
-        return Link(name, item.name, self._wowhead.item_url(item)) if item else None
+        if not item:
+            return None
+        ah = self._auction_house
+        if ah and ah.ready:
+            price = ah.price(item.id)
+            stats = self._history.stats(item.id, price) if self._history else None
+            return Link(name, item.name, self._wowhead.item_url(item), priced=True, price=price, stats=stats)
+        return Link(name, item.name, self._wowhead.item_url(item))
 
 
 def _is_plain_text(message: discord.Message) -> bool:

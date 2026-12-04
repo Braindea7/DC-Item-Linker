@@ -5,3 +5,8 @@ services:
     container_name: dc-item-linker
     restart: unless-stopped
     env_file: .env
+    volumes:
+      - price-history:/app/data  # AH price history (SQLite)
+
+volumes:
+  price-history:
